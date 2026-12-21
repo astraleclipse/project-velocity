@@ -1,0 +1,26 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/world/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://src/flight/player_jet.gd" id="2_jet"]
+[ext_resource type="Script" path="res://src/flight/chase_camera.gd" id="3_chase"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_jet"]
+size = Vector3(2, 0.6, 5)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+size = Vector2(4000, 4000)
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="Player" type="Node3D" parent="."]
+
+[node name="JetMesh" type="MeshInstance3D" parent="Player"]
+mesh = SubResource("BoxMesh_jet")
+
+[node name="ChaseCamera" type="Camera3D" parent="Player"]
+current = true
+script = ExtResource("3_chase")
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("PlaneMesh_ground")
