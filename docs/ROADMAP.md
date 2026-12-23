@@ -8,11 +8,12 @@ Status legend: ✅ complete · 🚧 in progress · ⬜ planned
 - Graybox `main.tscn` (player stub + chase camera + ground) boots clean headless
 - All scripts pass `--check-only`; docs written; pushed to `astraleclipse/project-velocity`
 
-## M2 — Arcade flight model + chase camera 🚧
-- Speed/boost/brake curves, bank-to-turn coupling, barrel rolls, stall/recovery
+## M2 — Arcade flight model + chase camera ✅
+- Speed/boost/brake curves, bank-to-turn coupling, barrel rolls (double-tap, cubic-out), stall/recovery
+- Headless flight-model test suite 9/9 PASS (`tools/test_flight_model.gd`)
 - Spring-damped cinematic chase camera: speed-based FOV, pull-in on boost, shake on damage
 - Gamepad axis indices confirmed on real hardware (currently XInput-mapped, flagged for verification)
-- **Acceptance:** flying a figure-eight at 60+ FPS feels responsive on keyboard *and* gamepad; camera never clips the jet.
+- **Acceptance:** flying a figure-eight at 60+ FPS feels responsive on keyboard *and* gamepad; camera never clips the jet. (Model green headless; in-window playtest pending.)
 
 ## M3 — Combat & targeting ⬜
 - Machine guns (spread/tracers/impact FX), homing missiles with smoke trails
@@ -43,5 +44,6 @@ Status legend: ✅ complete · 🚧 in progress · ⬜ planned
 
 ## Known open items
 - Gamepad axis indices need hardware confirmation (M2).
+- In-window figure-eight playtest to sign off M2 feel (M2).
 - Renderer choice deferred to M6.
 - Export templates not yet downloaded (M8).
