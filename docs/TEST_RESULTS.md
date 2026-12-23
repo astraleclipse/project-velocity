@@ -75,6 +75,31 @@ code path is exercised headless and in-game.
 4. **Missing load guard** — the test now exits non-zero if the jet script
    fails to load, matching `test_conventions.gd` behaviour.
 
+### 2. Visual readability redo (capture hook)
+
+The user called the M2 graybox "a floating trapezoid": `main.tscn` had no
+lights or environment, and the jet spawned coplanar with the ground plane.
+Fixed, each fix verified with an automated in-window screenshot:
+
+1. **Scene readability** — DirectionalLight3D sun, ProceduralSky environment
+   and StandardMaterial3D materials added; the airframe graybox is now a
+   composed aircraft (fuselage + wings + fin + stabilisers), not a single box.
+2. **Spawn overwrite** — `player_jet.gd` snapped the node back to the origin
+   on the first physics frame; `_ready()` now adopts `_position` from the
+   scene transform (out-of-tree test instances are unaffected).
+3. **Dark horizon band** — the sky's `ground_bottom_color` showed through
+   between the ground plane's edge and the true horizon; it now matches the
+   horizon colour and the ground plane is 20 km.
+4. **Chase camera range** — the spring lagged ~15 units behind the jet at
+   cruise (steady-state lag = v·damping/stiffness), shrinking the jet to a
+   speck; spring tightened to 120/21.5 and follow distance cut to 10.
+
+### 3. Automated frame capture
+
+`main.gd` accepts a `--capture` user argument: it saves one settled frame as
+a PNG into `OS.get_user_data_dir()` and quits, so rendering can be verified
+programmatically before a human is handed the window.
+
 ## Not yet tested (deferred by design)
 - In-window figure-eight flight playtest / feel pass (M2 acceptance, user).
 - Gamepad axis indices on real hardware (M2).
