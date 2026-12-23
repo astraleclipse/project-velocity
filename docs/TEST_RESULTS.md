@@ -40,7 +40,42 @@ and the graybox `main.tscn` scene load cleanly.
    `Node3D` probes leaked at exit. Fixed by using `Basis.looking_at()` and
    `free()`-ing probe nodes. Re-run: clean, exit 0.
 
+## M2 — Arcade flight model
+
+### 1. Flight-model test suite (`tools/test_flight_model.gd`, headless)
+Command: `godot_console --headless --path project_velocity --script res://tools/test_flight_model.gd`
+
+```
+PASS  cruise: speed holds at 60 with neutral input
+PASS  boost: full boost converges on 150
+PASS  brake: full brake converges on 22
+PASS  bank-to-turn: full roll banks 75 deg and turns the nose right
+PASS  pitch: positive pitch input lifts the nose
+PASS  barrel roll: double-tap completes a full 360 deg and lands level
+PASS  stall: hard pull at low speed stalls the jet
+PASS  stall: recovers after the stall timer expires
+PASS  motion: the jet flies along its nose at its current speed
+RESULT  0 test(s) failed
+exit=0
+```
+
+The model keeps all state in plain variables (`_speed`, `_heading`, `_roll_deg`)
+and writes the node `transform` only at the end of `_integrate()`, so the same
+code path is exercised headless and in-game.
+
+### Issues found & fixed during M2
+1. **Test factory return type** — `_make_jet()` declared `-> Node3D`, but
+   instances come from `load()` of an untyped script, so the declared type
+   fought the factory; dropped the return type.
+2. **Tree-less `global_position`** — the motion test read/wrote
+   `jet.global_position`, which is a no-op for a node outside the scene tree;
+   switched to `jet.transform.origin`.
+3. **Typed camera reference** — `chase_camera.gd` typed `_jet` as `Node3D`
+   while the player script attaches to an untyped parent; dropped the type.
+4. **Missing load guard** — the test now exits non-zero if the jet script
+   fails to load, matching `test_conventions.gd` behaviour.
+
 ## Not yet tested (deferred by design)
-- In-window gameplay feel / performance (M2).
+- In-window figure-eight flight playtest / feel pass (M2 acceptance, user).
 - Gamepad axis indices on real hardware (M2).
 - Windows export (M8 — export templates not yet downloaded).
