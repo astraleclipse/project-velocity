@@ -1,26 +1,84 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://src/world/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://src/flight/player_jet.gd" id="2_jet"]
 [ext_resource type="Script" path="res://src/flight/chase_camera.gd" id="3_chase"]
 
-[sub_resource type="BoxMesh" id="BoxMesh_jet"]
-size = Vector3(2, 0.6, 5)
+[sub_resource type="BoxMesh" id="BoxMesh_fuselage"]
+size = Vector3(1.4, 0.55, 6.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wings"]
+size = Vector3(7.6, 0.14, 2.0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_fin"]
+size = Vector3(0.14, 1.1, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stab"]
+size = Vector3(3.0, 0.12, 1.1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_jet"]
+albedo_color = Color(0.82, 0.85, 0.9, 1)
+metallic = 0.1
+roughness = 0.55
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
-size = Vector2(4000, 4000)
+size = Vector2(20000, 20000)
+
+[sub_resource type="StandardMaterial3D" id="Mat_ground"]
+albedo_color = Color(0.42, 0.47, 0.42, 1)
+roughness = 0.95
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
+sky_top_color = Color(0.27, 0.45, 0.78, 1)
+sky_horizon_color = Color(0.66, 0.76, 0.88, 1)
+ground_bottom_color = Color(0.66, 0.76, 0.88, 1)
+ground_horizon_color = Color(0.66, 0.76, 0.88, 1)
+
+[sub_resource type="Sky" id="SkyRes"]
+sky_material = SubResource("SkyMat")
+
+[sub_resource type="Environment" id="EnvRes"]
+background_mode = 2
+sky = SubResource("SkyRes")
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
 [node name="Player" type="Node3D" parent="."]
+script = ExtResource("2_jet")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 300, 0)
 
-[node name="JetMesh" type="MeshInstance3D" parent="Player"]
-mesh = SubResource("BoxMesh_jet")
+[node name="JetFuselage" type="MeshInstance3D" parent="Player"]
+mesh = SubResource("BoxMesh_fuselage")
+material_override = SubResource("Mat_jet")
+
+[node name="JetWings" type="MeshInstance3D" parent="Player"]
+mesh = SubResource("BoxMesh_wings")
+material_override = SubResource("Mat_jet")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0.4)
+
+[node name="JetFin" type="MeshInstance3D" parent="Player"]
+mesh = SubResource("BoxMesh_fin")
+material_override = SubResource("Mat_jet")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 2.6)
+
+[node name="JetStab" type="MeshInstance3D" parent="Player"]
+mesh = SubResource("BoxMesh_stab")
+material_override = SubResource("Mat_jet")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 2.7)
 
 [node name="ChaseCamera" type="Camera3D" parent="Player"]
 current = true
 script = ExtResource("3_chase")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 304, 14)
 
 [node name="Ground" type="MeshInstance3D" parent="."]
 mesh = SubResource("PlaneMesh_ground")
+material_override = SubResource("Mat_ground")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.7071, 0.6143, -0.3497, 0, 0.4946, 0.8687, 0.7071, 0.6143, -0.3497, 0, 0, 0)
+light_energy = 1.15
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("EnvRes")
