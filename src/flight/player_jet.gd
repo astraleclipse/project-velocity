@@ -184,6 +184,14 @@ func _write_transform() -> void:
 	transform = Transform3D(_basis, _position)
 
 
+func _ready() -> void:
+	# Adopt the scene's spawn position so main.tscn can place the jet at a
+	# useful altitude; without this, the first _write_transform() would snap
+	# it back to the origin. Headless tests instantiate outside the tree,
+	# where transform is identity, so they keep the ZERO default.
+	_position = transform.origin
+
+
 func _physics_process(delta: float) -> void:
 	## In-game driver: pull merged input from the Controls autoload and advance
 	## the simulation. The headless unit tests bypass this and call _integrate
