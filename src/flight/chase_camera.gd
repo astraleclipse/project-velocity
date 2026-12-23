@@ -7,10 +7,10 @@ extends Camera3D
 ## sense of speed, and shakes when the jet takes damage.
 
 # --- Follow rig ----------------------------------------------------------------
-@export var follow_distance := 14.0
-@export var follow_height := 4.0
-@export var spring_stiffness := 42.0      # 1/s^2, pull toward the ideal pose
-@export var spring_damping := 11.0        # 1/s, velocity damping (near-critical)
+@export var follow_distance := 10.0
+@export var follow_height := 3.2
+@export var spring_stiffness := 120.0     # 1/s^2, pull toward the ideal pose
+@export var spring_damping := 21.5        # 1/s, velocity damping (near-critical)
 
 # --- FOV --------------------------------------------------------------------------------
 @export var base_fov := 70.0
