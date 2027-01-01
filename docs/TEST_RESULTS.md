@@ -100,7 +100,84 @@ Fixed, each fix verified with an automated in-window screenshot:
 a PNG into `OS.get_user_data_dir()` and quits, so rendering can be verified
 programmatically before a human is handed the window.
 
+## M2b — Feedback round: roll direction, auto-level + attitude HUD, stealth airframe, chase camera
+
+User feedback on M2: (1) double-tap A / left stick should barrel-roll the
+*opposite* way to stick-right; (2) inverted flight should auto-level toward
+the horizon, with a horizon/attitude HUD element; (3) the plane style must
+match the reference images (angular faceted stealth).
+
+### 1. Flight-model test suite — 12/12 PASS
+Command: `godot_console --headless --path project_velocity --script res://tools/test_flight_model.gd`
+
+```
+PASS  cruise: speed holds at 60 with neutral input
+PASS  boost: full boost converges on 150
+PASS  brake: full brake converges on 22
+PASS  bank-to-turn: full roll banks 75 deg and turns the nose right
+PASS  pitch: positive pitch input lifts the nose
+PASS  barrel roll: double-tap completes a full 360 deg and lands level
+PASS  barrel roll: stick-left taps roll the opposite way to stick-right
+PASS  auto-level: centred sticks roll an inverted jet back to level
+PASS  auto-level: a nose-high attitude trims back to the horizon
+PASS  stall: hard pull at low speed stalls the jet
+PASS  stall: recovers after the stall timer expires
+PASS  motion: the jet flies along its nose at its current speed
+RESULT  0 test(s) failed
+exit=0
+```
+
+The three new tests pin the feedback fixes:
+- **Barrel-roll direction** — the roll direction is captured at double-tap
+  trigger time (`_roll_dir = signf(roll)` in `player_jet.gd`), so a left-stick
+  tap completes the roll the opposite way to a right-stick tap.
+- **Auto-leveling** — with both sticks centred the jet rolls back toward the
+  horizon (`AUTO_LEVEL_RATE := 1.1`); roll normalisation wraps at function
+  scope so a 359° roll trims as −1°.
+
+### 2. Attitude HUD (`src/flight/attitude_hud.gd`)
+Control with `_draw()`: rotated horizon frame, pitch ladder, bank ticks.
+Godot 4.8 note: `draw_polygon()` requires a `PackedColorArray`; a single
+`Color` fill must use `draw_colored_polygon()`. Verified legible in the
+capture (level horizon, ladder readable).
+
+### 3. Stealth airframe (`src/flight/jet_model.gd`)
+Runtime-built flat-shaded ArrayMesh (SurfaceTool): light silver-gray faceted
+hull with dark charcoal accent panels, pointed nose spike, sharp swept delta
+wings, twin engine pods with unshaded exhaust-glow quads
+(`cull_mode = CULL_DISABLED`). Model spans ~8.5 m length, ~8.7 m width.
+
+### 4. Chase camera — spring convergence and framing
+Three fixes made the spring converge *exactly* to the ideal chase pose:
+1. **Integration-step clamp** `minf(delta, 1/30)` — symplectic Euler is only
+   stable while `dt < 2/sqrt(K)`; a shader-compile frame was blowing the
+   spring to inf and then NaN (camera vanished).
+2. **`look_at` guard** — a horizontal up vector `(0,0,1)` when the view dir
+   is near-parallel to world up, so vertical poses don't warn/roll arbitrarily.
+3. **Feedforward time unit** — the velocity feedforward must divide by
+   `sdelta` (the spring's integration time unit), not real `delta`.
+
+Verified convergence: with `follow_distance := 10`, `spring_pos=(0, 303.2,
+-689)` — exactly the ideal pose 10 m behind a jet at (0, 300, -699), with
+`spring_vel` at the cruise equilibrium. The residual `cam_pos`↔`spring_pos`
+offset is exactly one frame of jet travel (−1 m at 60 FPS, −8 m on a 30 FPS
+capture run): a capture-path artifact, not a rig bug. The PNG is the ground
+truth for framing.
+
+**Framing:** at `follow_distance := 10` the ~8.5 m airframe did not fit the
+frame (only nose spike and wing leading edges). Raised to `18.0`; the
+capture now shows the full aircraft with the HUD legible:
+
+```
+PV_DIAG cam_pos=(0.0, 303.2032, -84.00408) cam_look=(0.0, -0.13796, -0.990438)
+PV_DIAG spring_pos=(0.0, 303.2032, -83.00408) spring_vel=(0.0, -0.027068, -59.71068)
+PV_DIAG jet_pos=(0.0, 300.0, -101.0) jet_nose=(0.0, 0.0, -1.0) jet_up=(0.0, 1.0, 0.0)
+PV_DIAG jet_speed=60.0
+PV_DIAG jetmodel children=2 surfaces=2
+PV_CAPTURE error=0
+```
+
 ## Not yet tested (deferred by design)
-- In-window figure-eight flight playtest / feel pass (M2 acceptance, user).
+- In-window figure-eight flight playtest / feel pass (M2b acceptance, user).
 - Gamepad axis indices on real hardware (M2).
 - Windows export (M8 — export templates not yet downloaded).

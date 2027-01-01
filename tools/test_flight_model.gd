@@ -31,6 +31,8 @@ func _init() -> void:
 	_test_bank_to_turn(jet_script)
 	_test_pitch(jet_script)
 	_test_barrel_roll(jet_script)
+	_test_barrel_roll_direction(jet_script)
+	_test_auto_level(jet_script)
 	_test_stall(jet_script)
 	_test_forward_motion(jet_script)
 
@@ -147,6 +149,66 @@ func _test_barrel_roll(script: GDScript) -> void:
 	else:
 		_fail("barrel roll: nose dot=%.4f right dot=%.4f" % [forward.dot(forward0), right.normalized().dot(right0.normalized())])
 	jet.free()
+
+
+## Double-tap roll with the given stick sign; returns the bank sampled early
+## in the scripted roll, while the attitude is still inside (-180, 180) and
+## the roll wrap-around has not flipped it. Stick-right (tap > 0) must spin
+## one way, stick-left (tap < 0) the other (feedback M2b).
+func _sample_barrel_bank(script: GDScript, tap: float) -> float:
+	var jet = _make_jet(script)
+	jet._integrate(DT, 0.0, tap, 0.0, 0.0)   # tap 1
+	jet._integrate(DT, 0.0, 0.0, 0.0, 0.0)  # release
+	jet._integrate(DT, 0.0, tap, 0.0, 0.0)  # tap 2 -> triggers
+	var bank := 0.0
+	var frames := 0
+	while jet.is_barrel_rolling() and frames < 200:
+		jet._integrate(DT, 0.0, 0.0, 0.0, 0.0)
+		if bank == 0.0 and absf(jet.get_bank()) > 20.0:
+			bank = jet.get_bank()
+		frames += 1
+	jet.free()
+	return bank
+
+
+## Feedback M2b: the triggering tap decides the spin direction. A stick-left
+## double-tap rolls the opposite way to a stick-right double-tap.
+func _test_barrel_roll_direction(script: GDScript) -> void:
+	var bank_right := _sample_barrel_bank(script, 1.0)
+	var bank_left := _sample_barrel_bank(script, -1.0)
+	if bank_right < 0.0 and bank_left > 0.0:
+		_pass("barrel roll: stick-left taps roll the opposite way to stick-right")
+	else:
+		_fail("barrel roll: right-tap bank=%.2f, left-tap bank=%.2f (expected -/+)" % [bank_right, bank_left])
+
+
+## Feedback M2b: centred sticks trim the attitude back toward horizon
+## flight - an inverted jet rolls back to wings level AND a nose-high
+## attitude pitches back down to the horizon.
+func _test_auto_level(script: GDScript) -> void:
+	# Part 1: forced 180 deg roll self-levels with centred sticks.
+	var jet = _make_jet(script)
+	jet._roll_deg = 180.0
+	for i in 600:
+		jet._integrate(DT, 0.0, 0.0, 0.0, 0.0)
+	if absf(jet.get_bank()) < 0.5:
+		_pass("auto-level: centred sticks roll an inverted jet back to level")
+	else:
+		_fail("auto-level: bank=%.2f after 10s (expected ~0)" % jet.get_bank())
+	jet.free()
+
+	# Part 2: a nose-high attitude trims back down to the horizon.
+	var jet2 = _make_jet(script)
+	for i in 40:
+		jet2._integrate(DT, 1.0, 0.0, 0.0, 0.0)  # pitch up ~40 deg
+	for i in 600:
+		jet2._integrate(DT, 0.0, 0.0, 0.0, 0.0)  # neutral trim
+	var nose = jet2.get_nose()
+	if absf(nose.y) < 0.01:
+		_pass("auto-level: a nose-high attitude trims back to the horizon")
+	else:
+		_fail("auto-level: nose.y=%.4f after release (expected ~0)" % nose.y)
+	jet2.free()
 
 
 ## Hard pull-up below STALL_SPEED stalls; neutral input recovers after STALL_TIME.

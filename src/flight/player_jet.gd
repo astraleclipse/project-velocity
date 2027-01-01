@@ -44,6 +44,7 @@ const BARREL_ROLL_TIME := 0.55      ## seconds for one barrel roll
 const DOUBLE_TAP_WINDOW := 280      ## ms between taps to roll
 const STALL_SPEED := 30.0           ## below this a hard pull stalls
 const STALL_TIME := 0.9             ## recovery window
+const AUTO_LEVEL_RATE := 1.1         ## how fast centred sticks level the jet
 
 # ---------------------------------------------------------------------------
 # Simulation state (mutated by _integrate)
@@ -54,6 +55,7 @@ var _heading: Basis = Basis.IDENTITY    ## yaw/pitch attitude, no roll
 var _roll_deg: float = 0.0              ## visual roll about the nose axis
 var _roll_t: float = -1.0               ## barrel roll progress (-1 = idle)
 var _roll_from: float = 0.0             ## barrel roll starting roll
+var _roll_dir := 1.0                    ## barrel roll spin direction (+1 right tap, -1 left)
 var _roll_held_prev := false             ## rising-edge detector state
 var _last_roll_press_msec := -100000    ## last rising-edge press time
 var _stall_t: float = 0.0               ## remaining stall time (0 = flying)
@@ -72,6 +74,12 @@ func get_bank() -> float:
 	## +75 for a full RIGHT roll: the model stores stick-right as a negative
 	## rotation about the basis z-axis, so the accessor flips the sign.
 	return -_roll_deg
+
+
+func get_pitch_deg() -> float:
+	## Nose attitude relative to the horizon, in degrees (+ = nose up).
+	## Pitch lives inside the heading basis, so read it off the nose vector.
+	return rad_to_deg(asin(clampf(get_nose().y, -1.0, 1.0)))
 
 
 func is_barrel_rolling() -> bool:
@@ -142,17 +150,25 @@ func _step_attitude(delta: float, pitch: float, roll: float) -> void:
 		# Suspended while a scripted barrel roll plays - that manoeuvre is a
 		# pure roll about the nose axis and must not drift the heading.
 		_heading = _heading.rotated(_heading.y, sin(deg_to_rad(_roll_deg)) * BANK_TURN_RATE * delta)
+	# Feedback M2b: with both sticks centred the jet drifts back to
+	# wings-level horizon flight, so an inverted or nose-high attitude
+	# self-corrects toward the horizon.
+	if absf(pitch) < 0.15 and absf(roll) < 0.15 and _roll_t < 0.0:
+		_auto_level_attitude(delta)
 
 
 ## Roll state machine: stick-driven bank toward the commanded angle, plus
 ## rising-edge double-tap detection for the scripted 360 deg barrel roll.
+## The tap that triggers the roll decides its spin direction: stick-right
+## rolls one way, stick-left rolls the opposite way (feedback M2b).
 func _step_roll(delta: float, roll: float) -> void:
-	var held := roll > 0.0
+	var held := absf(roll) > 0.0
 	if held and not _roll_held_prev:
 		var now := Time.get_ticks_msec()
 		if now - _last_roll_press_msec <= DOUBLE_TAP_WINDOW and _roll_t < 0.0:
 			_roll_t = 0.0
 			_roll_from = _roll_deg
+			_roll_dir = signf(roll)
 		_last_roll_press_msec = now
 	_roll_held_prev = held
 
@@ -165,17 +181,51 @@ func _step_roll(delta: float, roll: float) -> void:
 			_roll_deg = 0.0
 		else:
 			var eased := 1.0 - pow(1.0 - _roll_t, 3.0)
-			_roll_deg = _roll_from + eased * 360.0
+			_roll_deg = _roll_from + eased * 360.0 * _roll_dir
 	else:
 		# Stick-driven bank: stick right (roll > 0) is a NEGATIVE rotation
 		# about the local z axis, hence the minus sign. Exponential approach,
 		# snapped into the commanded bank when close so that a full stick
-		# reliably lands exactly on MAX_BANK.
+		# reliably lands exactly on MAX_BANK. A centred stick eases toward
+		# the nearest level attitude (a multiple of 360 deg), which is the
+		# shortest angular path by construction.
 		var target := -roll * MAX_BANK
+		if absf(roll) < 0.05:
+			target = roundf(_roll_deg / 360.0) * 360.0
 		var blend := 1.0 - exp(-BANK_RATE * delta)
 		_roll_deg = lerpf(_roll_deg, target, blend)
 		if absf(target - _roll_deg) <= 1.0:
 			_roll_deg = target
+
+	# Keep the stored roll bounded to (-180, 180]: 360 deg of roll is the
+	# same attitude as 0, and a bounded value keeps get_bank() and the HUD
+	# attitude indicator honest about how level the jet actually is.
+	_roll_deg = fposmod(_roll_deg + 180.0, 360.0) - 180.0
+
+
+## Feedback M2b: gentle attitude trim for centred sticks. Rolls the wings
+## level about the nose axis (atan2 gives the true signed roll, so a fully
+## inverted jet takes the shortest way home) and trims the nose back toward
+## the horizon, both exponentially at AUTO_LEVEL_RATE.
+func _auto_level_attitude(delta: float) -> void:
+	var blend := 1.0 - exp(-AUTO_LEVEL_RATE * delta)
+	var basis := _heading.rotated(_heading.z, deg_to_rad(_roll_deg))
+	var nose := -basis.z
+	var up_p := Vector3.UP - nose * Vector3.UP.dot(nose)
+	var right_p := basis.x - nose * basis.x.dot(nose)
+	if up_p.length_squared() < 0.001 or right_p.length_squared() < 0.001:
+		return # nose straight up/down: roll reference is undefined
+	up_p = up_p.normalized()
+	var level_right := nose.cross(up_p).normalized()
+	var roll_world := atan2(right_p.dot(up_p), right_p.dot(level_right))
+	_roll_deg -= rad_to_deg(roll_world) * blend
+	var elev := asin(clampf(nose.y, -1.0, 1.0))
+	if absf(elev) > 0.005:
+		var right_h := Vector3(right_p.x, 0.0, right_p.z)
+		if right_h.length_squared() > 0.001:
+			# Positive rotation about the right axis lifts the nose, so the
+			# trim is the negative of the current elevation.
+			_heading = _heading.rotated(right_h.normalized(), -elev * blend)
 
 
 ## Render bridge: recompose the attitude and push it into the node transform.
